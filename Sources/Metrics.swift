@@ -100,6 +100,10 @@ final class MetricsMonitor: ObservableObject {
     @Published private(set) var sleep: SleepStatus?
     @Published private(set) var recent: [ActivityEvent] = []
     @Published private(set) var controls = CameraControls()
+    /// Advances twice a minute so durations shown in the menu bar keep counting.
+    @Published private(set) var clock = Date()
+
+    private var runningBabyUID: String?
 
     private var socket: URLSessionWebSocketTask?
     private var requestID: UInt64 = 0
@@ -108,16 +112,30 @@ final class MetricsMonitor: ObservableObject {
     typealias TokenProvider = @MainActor (_ forceRefresh: Bool) async throws -> String
 
     func start(baby: Baby, token: @escaping TokenProvider) {
+        // Reopening the window must not restart monitoring that is already running.
+        guard runningBabyUID != baby.uid else { return }
         stop()
+        runningBabyUID = baby.uid
+        startClock()
         tasks.append(Task { [weak self] in await self?.pollActivity(babyUID: baby.uid, token: token) })
         if let cameraUID = baby.cameraUID, !cameraUID.isEmpty {
             tasks.append(Task { [weak self] in await self?.followSensors(cameraUID: cameraUID, token: token) })
         }
     }
 
+    private func startClock() {
+        tasks.append(Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(30))
+                self?.clock = Date()
+            }
+        })
+    }
+
     func stop() {
         tasks.forEach { $0.cancel() }
         tasks = []
+        runningBabyUID = nil
         socket = nil
         controls = CameraControls()
         room = RoomReadings()
@@ -132,6 +150,7 @@ final class MetricsMonitor: ObservableObject {
         room = RoomReadings(temperatureC: 21.4, humidity: 46, lightLux: 2, isNight: true)
         sleep = SleepStatus(state: .asleep, since: now.addingTimeInterval(-82 * 60), asOf: now)
         controls = CameraControls(nightLight: false, standby: false, statusLight: true)
+        startClock()
         recent = [(82, "FELL_ASLEEP", "Baby fell asleep"), (96, "PUT_IN_BED", "Put in bed"), (240, "REMOVED", "Parent took baby out")]
             .enumerated().map { index, row in
                 ActivityEvent(id: "sample-\(index)", key: row.1, title: row.2, date: now.addingTimeInterval(-Double(row.0) * 60))
@@ -181,10 +200,17 @@ final class MetricsMonitor: ObservableObject {
 
     private func pollActivity(babyUID: String, token: TokenProvider) async {
         var failed = false
+        var round = 0
+        var events: [ActivityEvent] = []
         while !Task.isCancelled {
             do {
                 let accessToken = try await token(failed)
-                let events = try await NanitAPI.events(babyUID: babyUID, accessToken: accessToken)
+                // The event list is large and slow to change, so it is fetched every fifth minute;
+                // the small sleep-tracking record is fetched every minute.
+                if round % 5 == 0 || events.isEmpty {
+                    events = try await NanitAPI.events(babyUID: babyUID, accessToken: accessToken, limit: 30)
+                }
+                round += 1
                 failed = false
                 // The stats record is far fresher than the event feed, which can run hours behind.
                 let intervals = (try? await NanitAPI.sleepIntervals(babyUID: babyUID, accessToken: accessToken)) ?? []

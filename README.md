@@ -17,10 +17,14 @@ These show the real interface running in its demo mode: the picture is a drawn i
 ## What it does
 
 - **Live view** in a compact window that floats above other windows and follows you across desktops. The window snaps to the video's shape and can be resized or dragged from anywhere.
+- **Live tag** in the top-left corner. It says "Live" only while frames are arriving and the picture is current; otherwise "Lagging", "Reconnecting", "Recorded" or "Standby". If the picture slips more than a few seconds behind, the stream restarts itself to catch up.
 - **Sound** with a volume slider. It starts muted.
+- **Menu bar item** showing the sleep state and how long, with room readings in its menu.
 - **Metrics strip** on the video: sleep state with a running duration, room temperature (°C or °F) and humidity. Light level, night vision and recent activity are in the menu.
 - **History**: a timeline slides out under the video. Drag to any moment to play the recording from there. Sleep periods are shaded and events (fell asleep, woke up, visits, sound, motion) are marked. A Live button returns to the live view.
 - **Camera controls**: night light, status light and standby.
+- **Rotate or mirror** the picture to match how the camera is mounted.
+- **Light on resources**: sound is not received while muted, and the stream pauses when the window is hidden and muted.
 - **Reconnects on its own** when the stream drops or the Mac wakes from sleep, and clears the picture while disconnected so a frozen frame is never mistaken for live video.
 
 History depends on what your Nanit plan records. Continuous scrubbing needs continuous recording on the account.
@@ -58,7 +62,9 @@ Hover over the video to show the controls:
 | Lightbulb | Night light on or off |
 | Clock | Show or hide the history timeline |
 | Pin | Float above other windows, or behave like a normal window |
-| ••• | Camera switches, temperature unit, metrics toggle, recent activity, sign out |
+| ••• | Camera switches, rotate and mirror, temperature unit, metrics toggle, recent activity, close window, sign out, quit |
+
+The window has no title bar buttons. Close it from the ••• menu and reopen it from the menu bar item.
 
 ## How it works
 
@@ -79,7 +85,8 @@ Sleep state comes from Nanit's cloud analysis, which trails real time by roughly
 | --- | --- |
 | `Sources/NanitAPI.swift` | REST calls: sign-in, cameras, events, sleep tracking, recordings |
 | `Sources/AppModel.swift` | Session state and token refresh |
-| `Sources/StreamPlayer.swift` | Live playback, stall detection and reconnect |
+| `Sources/StreamPlayer.swift` | Live playback, lag and stall detection, reconnect |
+| `Sources/DesktopCamApp.swift` | App entry point and menu bar item |
 | `Sources/Metrics.swift` | Camera websocket, sensors, sleep state, camera controls |
 | `Sources/History.swift` | Timeline and recording playback |
 | `Sources/Views.swift` | Player window, controls and metrics strip |
@@ -117,7 +124,7 @@ ffmpeg -re -f lavfi -i testsrc=size=1280x720:rate=15 -f lavfi -i sine=frequency=
 ## Limitations
 
 - Everything depends on undocumented endpoints. A change on Nanit's side can break sign-in, video or metrics.
-- Video goes through Nanit's cloud, so expect a few seconds of delay. Direct streaming over the local network is not implemented.
+- Video goes through Nanit's cloud, so expect a second or two of delay. Direct streaming over the local network is not implemented.
 - The status light switch is the least proven of the camera controls.
 - Using unofficial clients may be against Nanit's terms of service. Use it with your own account, at your own risk.
 

@@ -295,20 +295,30 @@ private struct FloatingIcon: View {
     let animated: Bool
     @State private var lifted = false
 
+    /// The app icon, scaled down once so the full-size artwork is not kept on the GPU.
+    private static let icon: NSImage = {
+        let side: CGFloat = 208
+        let small = NSImage(size: NSSize(width: side, height: side))
+        small.lockFocus()
+        NSApp.applicationIconImage.draw(in: NSRect(x: 0, y: 0, width: side, height: side))
+        small.unlockFocus()
+        return small
+    }()
+
     var body: some View {
         ZStack {
             Circle()
-                .fill(Palette.accent.opacity(0.45))
-                .frame(width: 96, height: 96)
-                .blur(radius: 30)
-                .scaleEffect(lifted ? 1.2 : 0.9)
-            Image(nsImage: NSApp.applicationIconImage)
+                .fill(RadialGradient(colors: [Palette.accent.opacity(0.5), .clear],
+                                     center: .center, startRadius: 0, endRadius: 85))
+                .frame(width: 170, height: 170)
+                .opacity(lifted ? 1 : 0.6)
+            Image(nsImage: Self.icon)
                 .resizable()
                 .interpolation(.high)
                 .frame(width: 104, height: 104)
-                .shadow(color: .black.opacity(0.4), radius: 12, y: 8)
                 .offset(y: lifted ? -4 : 4)
         }
+        .frame(height: 112)
         .onAppear {
             guard animated else { return }
             withAnimation(.easeInOut(duration: 2.8).repeatForever(autoreverses: true)) { lifted = true }
@@ -316,12 +326,14 @@ private struct FloatingIcon: View {
     }
 }
 
-/// Deep-blue gradient with slowly twinkling stars.
+/// Deep-blue gradient with slowly twinkling stars. The stars are drawn once as two layers
+/// that fade against each other, so the twinkle costs no redrawing.
 private struct NightSky: View {
     let animated: Bool
+    @State private var phase = false
 
     private struct Star {
-        let x, y, size, phase, speed: Double
+        let x, y, size: Double
     }
 
     private static let stars: [Star] = {
@@ -329,9 +341,7 @@ private struct NightSky: View {
         return (0..<46).map { _ in
             Star(x: .random(in: 0...1, using: &generator),
                  y: .random(in: 0...1, using: &generator),
-                 size: .random(in: 0.8...2.2, using: &generator),
-                 phase: .random(in: 0...(2 * .pi), using: &generator),
-                 speed: .random(in: 0.4...1.3, using: &generator))
+                 size: .random(in: 0.8...2.2, using: &generator))
         }
     }()
 
@@ -344,20 +354,25 @@ private struct NightSky: View {
                 startPoint: .top, endPoint: .bottom)
             RadialGradient(colors: [Palette.accent.opacity(0.35), .clear],
                            center: UnitPoint(x: 0.5, y: 0.14), startRadius: 0, endRadius: 260)
-            TimelineView(.animation(minimumInterval: 1.0 / 20, paused: !animated)) { context in
-                Canvas { canvas, size in
-                    let time = context.date.timeIntervalSinceReferenceDate
-                    for star in Self.stars {
-                        let twinkle = animated ? 0.5 + 0.5 * sin(time * star.speed + star.phase) : 0.7
-                        let rect = CGRect(x: star.x * size.width, y: star.y * size.height * 0.75,
-                                          width: star.size, height: star.size)
-                        canvas.fill(Path(ellipseIn: rect), with: .color(.white.opacity(0.15 + 0.6 * twinkle)))
-                    }
-                }
-            }
-            .allowsHitTesting(false)
+            starLayer(parity: 0).opacity(phase ? 0.85 : 0.25)
+            starLayer(parity: 1).opacity(phase ? 0.25 : 0.85)
         }
         .ignoresSafeArea()
+        .onAppear {
+            guard animated else { return }
+            withAnimation(.easeInOut(duration: 2.2).repeatForever(autoreverses: true)) { phase = true }
+        }
+    }
+
+    private func starLayer(parity: Int) -> some View {
+        Canvas { canvas, size in
+            for (index, star) in Self.stars.enumerated() where index % 2 == parity {
+                let rect = CGRect(x: star.x * size.width, y: star.y * size.height * 0.75,
+                                  width: star.size, height: star.size)
+                canvas.fill(Path(ellipseIn: rect), with: .color(.white))
+            }
+        }
+        .allowsHitTesting(false)
     }
 }
 

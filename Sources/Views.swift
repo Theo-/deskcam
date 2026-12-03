@@ -2,6 +2,7 @@ import SwiftUI
 
 struct RootView: View {
     @EnvironmentObject private var model: AppModel
+    @EnvironmentObject private var metrics: MetricsMonitor
 
     var body: some View {
         Group {
@@ -18,6 +19,9 @@ struct RootView: View {
         }
         .background(Color.black)
         .task { await model.bootstrap() }
+        .onChange(of: model.phase) {
+            if model.phase != .signedIn { metrics.stop() }
+        }
     }
 }
 
@@ -48,10 +52,14 @@ private struct LoadingView: View {
 private struct PlayerScreen: View {
     @EnvironmentObject private var model: AppModel
     @StateObject private var player = StreamPlayer()
-    @StateObject private var metrics = MetricsMonitor()
+    @EnvironmentObject private var metrics: MetricsMonitor
+    @Environment(\.dismissWindow) private var dismissWindow
     @AppStorage("alwaysOnTop") private var alwaysOnTop = true
     @AppStorage("showMetrics") private var showMetrics = true
     @AppStorage("useFahrenheit") private var useFahrenheit = Formatters.fahrenheitByDefault
+    /// Quarter turns clockwise applied to the picture, to match how the camera is mounted.
+    @AppStorage("rotation") private var rotation = 0
+    @AppStorage("mirror") private var mirror = false
     @StateObject private var history = HistoryModel()
     @State private var hovering = false
     /// Development hook: keep the hover controls visible, for screenshots.
@@ -66,7 +74,7 @@ private struct PlayerScreen: View {
             }
         }
         .background(WindowConfigurator(mode: .player(
-            alwaysOnTop: alwaysOnTop, aspect: player.videoSize, footer: showHistory ? HistoryPanel.height : 0)))
+            alwaysOnTop: alwaysOnTop, aspect: displayedSize, footer: showHistory ? HistoryPanel.height : 0)))
         .task(id: model.selectedBaby?.uid) {
             guard let baby = model.selectedBaby else { return }
             history.goLive()
@@ -83,9 +91,13 @@ private struct PlayerScreen: View {
         }
         .onChange(of: history.isShowingRecording) { player.isAudioSuspended = history.isShowingRecording }
         .onChange(of: player.volume, initial: true) { history.volume = player.volume }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didChangeOcclusionStateNotification)) { note in
+            guard let window = note.object as? NSWindow, window === player.view.window else { return }
+            player.isWindowVisible = window.occlusionState.contains(.visible)
+        }
         .onDisappear {
+            // Closing the window stops video; the menu bar status keeps running.
             player.stop()
-            metrics.stop()
             history.goLive()
         }
     }
@@ -99,16 +111,34 @@ private struct PlayerScreen: View {
         Task { await history.load(babyUID: baby.uid) { force in try await model.accessToken(forceRefresh: force) } }
     }
 
+    private var badgeState: LiveBadge.State {
+        if history.isShowingRecording { return .recorded }
+        if metrics.controls.standby == true { return .standby }
+        switch player.health {
+        case .live: return .live
+        case .lagging(let seconds): return .lagging(seconds)
+        case .connecting: return .reconnecting
+        }
+    }
+
+    /// The picture's shape after rotation: a quarter turn swaps width and height.
+    private var displayedSize: CGSize {
+        rotation % 2 == 0 ? player.videoSize : CGSize(width: player.videoSize.height, height: player.videoSize.width)
+    }
+
     private var video: some View {
         ZStack {
-            VideoSurface(view: player.view)
+            QuarterTurned(turns: rotation, mirrored: mirror) { VideoSurface(view: player.view) }
             if history.isShowingRecording {
                 Color.black
-                ClipSurface(player: history.player)
+                QuarterTurned(turns: rotation, mirrored: mirror) { ClipSurface(player: history.player) }
                 recordingOverlay
             } else {
                 statusOverlay
             }
+            LiveBadge(state: badgeState)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .padding(6)
             if showMetrics {
                 MetricsBar(metrics: metrics)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
@@ -237,6 +267,13 @@ private struct PlayerScreen: View {
             }
             .pickerStyle(.inline)
         }
+        Picker("Rotate Picture", selection: $rotation) {
+            Text("None").tag(0)
+            Text("90° Clockwise").tag(1)
+            Text("180°").tag(2)
+            Text("90° Counterclockwise").tag(3)
+        }
+        Toggle("Mirror Picture", isOn: $mirror)
         Toggle("Show Metrics", isOn: $showMetrics)
         Picker("Temperature Unit", selection: $useFahrenheit) {
             Text("Celsius (°C)").tag(false)
@@ -279,6 +316,7 @@ private struct PlayerScreen: View {
             }
         }
         Divider()
+        Button("Close Window") { dismissWindow(id: "main") }
         if model.debugEndpoint == nil {
             Button("Sign Out") {
                 player.stop()
@@ -295,6 +333,71 @@ private struct PlayerScreen: View {
         }
         .buttonStyle(.plain)
         .help(help)
+    }
+}
+
+/// Says plainly whether the picture is live right now.
+private struct LiveBadge: View {
+    enum State: Equatable {
+        case live
+        case lagging(Int)
+        case reconnecting
+        case recorded
+        case standby
+    }
+
+    let state: State
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Circle().fill(color).frame(width: 6, height: 6)
+            Text(text)
+        }
+        .font(.caption.weight(.semibold))
+        .monospacedDigit()
+        .foregroundStyle(.white)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .background(.black.opacity(0.5), in: Capsule())
+        .animation(.easeInOut(duration: 0.2), value: state)
+    }
+
+    private var text: String {
+        switch state {
+        case .live: return "Live"
+        case .lagging(let seconds): return "Lagging \(seconds)s"
+        case .reconnecting: return "Reconnecting"
+        case .recorded: return "Recorded"
+        case .standby: return "Standby"
+        }
+    }
+
+    private var color: Color {
+        switch state {
+        case .live: return .red
+        case .lagging: return .orange
+        case .reconnecting, .standby: return .gray
+        case .recorded: return Color(red: 0.49, green: 0.56, blue: 1.0)
+        }
+    }
+}
+
+/// Rotates its content by quarter turns while still filling the space it is given.
+private struct QuarterTurned<Content: View>: View {
+    let turns: Int
+    var mirrored = false
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        GeometryReader { proxy in
+            let sideways = turns % 2 != 0
+            content
+                .frame(width: sideways ? proxy.size.height : proxy.size.width,
+                       height: sideways ? proxy.size.width : proxy.size.height)
+                .scaleEffect(x: mirrored ? -1 : 1, y: 1)
+                .rotationEffect(.degrees(Double(turns) * 90))
+                .position(x: proxy.size.width / 2, y: proxy.size.height / 2)
+        }
     }
 }
 
@@ -406,6 +509,12 @@ struct WindowConfigurator: NSViewRepresentable {
             guard previous != mode else { return }
             coordinator.applied = mode
             window.isMovableByWindowBackground = true
+            // The video window has no close/minimise/zoom buttons; the sign-in window keeps them.
+            let hideButtons: Bool
+            if case .player = mode { hideButtons = true } else { hideButtons = false }
+            for button in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
+                window.standardWindowButton(button)?.isHidden = hideButtons
+            }
             switch mode {
             case .auth(let size):
                 window.level = .normal
