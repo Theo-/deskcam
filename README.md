@@ -131,3 +131,7 @@ ffmpeg -re -f lavfi -i testsrc=size=1280x720:rate=15 -f lavfi -i sine=frequency=
 ## Credits
 
 The API details build on community reverse-engineering work, in particular [indiefan/home_assistant_nanit](https://github.com/indiefan/home_assistant_nanit).
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).
