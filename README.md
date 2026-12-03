@@ -4,6 +4,16 @@ A small native macOS app that keeps a Nanit baby monitor on screen while you wor
 
 This is an unofficial personal project. It is not affiliated with, endorsed by, or supported by Nanit. It talks to the same cloud service the phone apps use, through endpoints that are not documented and can change without notice.
 
+## Screenshots
+
+These show the real interface running in its demo mode: the picture is a drawn illustration and the readings and timeline are sample data. Nothing here comes from a real camera.
+
+| Live view | History |
+| --- | --- |
+| ![Live view with metrics and controls](docs/live.png) | ![History timeline under the video](docs/history.png) |
+
+<img src="docs/signin.png" alt="Sign-in screen" width="300">
+
 ## What it does
 
 - **Live view** in a compact window that floats above other windows and follows you across desktops. The window snaps to the video's shape and can be resized or dragged from anywhere.
@@ -94,8 +104,9 @@ Environment variables for working on the app without touching a real session:
 | `NANIT_PREVIEW_AUTH` | Show the sign-in screen without reading the saved session |
 | `NANIT_SHOW_HISTORY` | Open with the history timeline showing |
 | `NANIT_HISTORY_SEEK` | Minutes back to start playing from once history loads |
+| `NANIT_SHOW_CONTROLS` | Keep the hover controls visible, for screenshots |
 
-A local test stream can be served with ffmpeg:
+A local test stream can be served with ffmpeg. The screenshots above use `docs/sample-nursery.svg` rendered to a PNG and looped the same way (`-loop 1 -i nursery.png` in place of the test pattern):
 
 ```bash
 ffmpeg -re -f lavfi -i testsrc=size=1280x720:rate=15 -f lavfi -i sine=frequency=440 \

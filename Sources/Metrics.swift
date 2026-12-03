@@ -125,6 +125,19 @@ final class MetricsMonitor: ObservableObject {
         recent = []
     }
 
+    /// Sample readings so the interface can be shown without an account.
+    func loadSample() {
+        stop()
+        let now = Date()
+        room = RoomReadings(temperatureC: 21.4, humidity: 46, lightLux: 2, isNight: true)
+        sleep = SleepStatus(state: .asleep, since: now.addingTimeInterval(-82 * 60), asOf: now)
+        controls = CameraControls(nightLight: false, standby: false, statusLight: true)
+        recent = [(82, "FELL_ASLEEP", "Baby fell asleep"), (96, "PUT_IN_BED", "Put in bed"), (240, "REMOVED", "Parent took baby out")]
+            .enumerated().map { index, row in
+                ActivityEvent(id: "sample-\(index)", key: row.1, title: row.2, date: now.addingTimeInterval(-Double(row.0) * 60))
+            }
+    }
+
     // MARK: - Camera controls
 
     func setNightLight(_ on: Bool) {

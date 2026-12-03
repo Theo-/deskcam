@@ -50,7 +50,7 @@ final class AppModel: ObservableObject {
 
     func bootstrap() async {
         if debugEndpoint != nil {
-            babies = [Baby(uid: "debug", name: "Test stream", cameraUID: nil)]
+            babies = [Baby(uid: "debug", name: "Nursery", cameraUID: nil)]
             phase = .signedIn
             return
         }

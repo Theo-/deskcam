@@ -54,6 +54,8 @@ private struct PlayerScreen: View {
     @AppStorage("useFahrenheit") private var useFahrenheit = Formatters.fahrenheitByDefault
     @StateObject private var history = HistoryModel()
     @State private var hovering = false
+    /// Development hook: keep the hover controls visible, for screenshots.
+    private static let controlsPinned = ProcessInfo.processInfo.environment["NANIT_SHOW_CONTROLS"] != nil
     @State private var showHistory = ProcessInfo.processInfo.environment["NANIT_SHOW_HISTORY"] != nil
 
     var body: some View {
@@ -71,6 +73,8 @@ private struct PlayerScreen: View {
             player.start { force in try await model.streamEndpoint(forceRefresh: force) }
             if model.debugEndpoint == nil {
                 metrics.start(baby: baby) { force in try await model.accessToken(forceRefresh: force) }
+            } else {
+                metrics.loadSample()
             }
             if showHistory { reloadHistory() }
         }
@@ -111,7 +115,7 @@ private struct PlayerScreen: View {
                     .padding(6)
             }
             controls
-                .opacity(hovering ? 1 : 0)
+                .opacity(hovering || Self.controlsPinned ? 1 : 0)
                 .animation(.easeInOut(duration: 0.15), value: hovering)
         }
         .onHover { hovering = $0 }
@@ -203,6 +207,7 @@ private struct PlayerScreen: View {
                 .menuStyle(.borderlessButton)
                 .menuIndicator(.hidden)
                 .fixedSize()
+                .colorScheme(.dark)
             }
             .foregroundStyle(.white)
             .padding(4)
