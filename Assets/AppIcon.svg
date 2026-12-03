@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#3B2A8C"/>
+      <stop offset="0.55" stop-color="#1A1552"/>
+      <stop offset="1" stop-color="#0A0B26"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.62" cy="0.42" r="0.6">
+      <stop offset="0" stop-color="#6C7BFF" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#6C7BFF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="moon" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFF6D6"/>
+      <stop offset="1" stop-color="#FFC978"/>
+    </linearGradient>
+    <radialGradient id="glass" cx="0.38" cy="0.32" r="0.8">
+      <stop offset="0" stop-color="#7FE7FF"/>
+      <stop offset="0.45" stop-color="#3A6BFF"/>
+      <stop offset="1" stop-color="#150F4A"/>
+    </radialGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#F4F5FF"/>
+      <stop offset="1" stop-color="#9AA0D8"/>
+    </linearGradient>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#sky)"/>
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#glow)"/>
+  <path d="M457.6 278.0 A262 262 0 1 0 692.9 663.8 A226 226 0 0 1 457.6 278.0 Z" fill="url(#moon)"/>
+  <circle cx="590" cy="462" r="158" fill="url(#rim)"/>
+  <circle cx="590" cy="462" r="134" fill="#0B0A2A"/>
+  <circle cx="590" cy="462" r="108" fill="url(#glass)"/>
+  <circle cx="590" cy="462" r="44" fill="#070620"/>
+  <ellipse cx="548" cy="412" rx="30" ry="19" transform="rotate(-35 548 412)" fill="#FFFFFF" fill-opacity="0.85"/>
+  <circle cx="630" cy="508" r="9" fill="#FFFFFF" fill-opacity="0.45"/>
+  <path d="M792 216 Q802.12 251.88 838 262 Q802.12 272.12 792 308 Q781.88 272.12 746 262 Q781.88 251.88 792 216 Z" fill="#FFFFFF"/>
+  <path d="M700 176 Q704.4 191.6 720 196 Q704.4 200.4 700 216 Q695.6 200.4 680 196 Q695.6 191.6 700 176 Z" fill="#FFFFFF" fill-opacity="0.8"/>
+  <path d="M812 616 Q817.28 634.72 836 640 Q817.28 645.28 812 664 Q806.72 645.28 788 640 Q806.72 634.72 812 616 Z" fill="#FFFFFF" fill-opacity="0.7"/>
+  <path d="M250 218 Q253.96 232.04 268 236 Q253.96 239.96 250 254 Q246.04 239.96 232 236 Q246.04 232.04 250 218 Z" fill="#FFFFFF" fill-opacity="0.6"/>
+  <circle cx="770" cy="790" r="20" fill="#3DF2A0"/>
+  <circle cx="770" cy="790" r="34" fill="#3DF2A0" fill-opacity="0.25"/>
+</svg>
